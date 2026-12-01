@@ -27,7 +27,7 @@ ChatLuna v2 / Cordis 4 的独立扩展插件，让机器人自己拉黑辱骂、
 
 - 设置页黑名单挂在 Config 的 `list` 字段（`Schema.any().role('blacklist:list')`）上，该字段不存值：`client/blacklist-table.tsx` 不调用 `onChange`，也不用 SchemaForm 的 `Field`/`extensionProps` 外壳，避免出现恢复默认与 JSON 编辑菜单。v2 没有按插件区分的设置页插槽（`plugin.tab` 会出现在所有插件上），所以用字段扩展。
 - 数据走 `chatluna_webui.state('blacklist.list')`，`refreshOn: ['blacklist/change']`；`Blacklist` 在加载完成与每次增删后触发该事件。解除拉黑走 `action('blacklist.remove')`，不经过插件配置（`src/webui.ts`）。到期不推送，前端每 30 秒按本地时间过滤到期行。
-- `src/webui.ts` 增强 `@chatluna/ui-client/client` 类型，会把前端源码带入服务端编译，所以主 tsconfig 带 DOM 与 JSX 配置；上游入口还会导入 `locales/*.yml`，`*.yml` 模块声明因此放在 `src/yml.d.ts`，由主构建与客户端检查共用。组件用宿主 `@chatluna/ui-kit`、`AlertDialog` 与 Lucide 图标；`@chatluna/ui-client` 是客户端构建的发现标记，须留在开发依赖里。新增 Tailwind 类后须完整重启宿主（launcher 与 worker）再验证。
+- `src/webui.ts` 增强 `@chatluna/ui-client/client` 类型，会把前端源码带入服务端编译，所以主 tsconfig 带 DOM 与 JSX 配置；上游入口导入的 `locales/*.yml` 由宿主 `assets.d.ts` 声明（v2-mirror#599），插件不自带 `*.yml` 声明。组件用宿主 `@chatluna/ui-kit`、`AlertDialog` 与 Lucide 图标；`@chatluna/ui-client` 是客户端构建的发现标记，须留在开发依赖里。新增 Tailwind 类后须完整重启宿主（launcher 与 worker）再验证。
 
 ## 测试
 
