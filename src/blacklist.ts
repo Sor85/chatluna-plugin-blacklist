@@ -1,5 +1,6 @@
+import { loggerOf } from '@chatluna/utils'
 import type { Context } from 'cordis'
-import type {} from '@cordisjs/plugin-database'
+import type {} from '@cordisjs/database'
 import type { Bot } from '@satorijs/core'
 
 export interface BlacklistEntry {
@@ -19,7 +20,7 @@ export interface BlacklistEntry {
   expiresAt: number
 }
 
-declare module '@cordisjs/plugin-database' {
+declare module '@cordisjs/database' {
   interface Tables {
     chatluna_blacklist: BlacklistEntry
   }
@@ -114,7 +115,7 @@ export class Blacklist {
     }
     await this.ctx.database.upsert('chatluna_blacklist', [entry])
     this.entries.set(entry.id, entry)
-    this.ctx.logger.info('blacklisted %s until %s: %s', entry.id, entry.expiresAt || 'forever', reason)
+    loggerOf(this.ctx).info('blacklisted %s until %s: %s', entry.id, entry.expiresAt || 'forever', reason)
     this.ctx.emit('blacklist/change')
     return { entry, created: true }
   }
@@ -128,7 +129,7 @@ export class Blacklist {
     this.entries.delete(id)
     this.ctx.emit('blacklist/change')
     if (!active(entry)) return
-    this.ctx.logger.info('unblacklisted %s', id)
+    loggerOf(this.ctx).info('unblacklisted %s', id)
     return entry
   }
 }

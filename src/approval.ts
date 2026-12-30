@@ -1,6 +1,7 @@
+import { loggerOf } from '@chatluna/utils'
 import type { Context } from 'cordis'
 import { Time } from 'cosmokit'
-import type {} from '@cordisjs/plugin-database'
+import type {} from '@cordisjs/database'
 import { type Bot, h, type Session } from '@satorijs/core'
 import type {} from '@chatluna/chat'
 import type {} from '@chatluna/chat-observer'
@@ -26,7 +27,7 @@ export interface BlacklistRequest {
   messageIds: string[]
 }
 
-declare module '@cordisjs/plugin-database' {
+declare module '@cordisjs/database' {
   interface Tables {
     chatluna_blacklist_request: BlacklistRequest
   }
@@ -100,7 +101,7 @@ function requestText(request: BlacklistRequest, evidence: number) {
 /**
  * 拉黑前请示主人：模型调用拉黑工具时只记下请示并私聊主人，主人同意后才写入黑名单。
  * 请示存数据库并整表读进内存，主人的每条私聊都要比对，不能走数据库；到期请示按不存在处理，加载时删除。
- * 主人取自 ChatLuna 初始设置绑定的主人（`chatluna_setup`），只私聊有在线机器人的平台。
+ * 主人取自 ChatLuna 初始设置绑定的主人（`chatluna:setup`），只私聊有在线机器人的平台。
  */
 export class Approval {
   readonly ready: Promise<void>
@@ -133,7 +134,7 @@ export class Approval {
   }
 
   private owners() {
-    return (this.ctx.get('chatluna_setup')?.snapshot().owners ?? []).filter((owner) => owner.platform !== 'web')
+    return (this.ctx.get('chatluna:setup')?.snapshot().owners ?? []).filter((owner) => owner.platform !== 'web')
   }
 
   /** 同平台优先用当前会话的机器人。 */
@@ -178,7 +179,7 @@ export class Approval {
         if (evidence) messageIds.push(...await bot.sendPrivateMessage(owner.user, evidence))
         messageIds.push(...await bot.sendPrivateMessage(owner.user, requestText(request, input.evidence.length)))
       } catch (error) {
-        this.ctx.logger.warn('failed to ask owner %s:%s: %s', owner.platform, owner.user, error instanceof Error ? error.message : String(error))
+        loggerOf(this.ctx).warn('failed to ask owner %s:%s: %s', owner.platform, owner.user, error instanceof Error ? error.message : String(error))
       }
     }
     if (!messageIds.length) {
@@ -188,7 +189,7 @@ export class Approval {
     request.messageIds = messageIds
     await this.ctx.database.set('chatluna_blacklist_request', { id: request.id }, { messageIds })
     this.requests.set(request.id, request)
-    this.ctx.logger.info('asked owners to blacklist %s (#%d): %s', keyOf(input.platform, input.userId), request.id, reason)
+    loggerOf(this.ctx).info('asked owners to blacklist %s (#%d): %s', keyOf(input.platform, input.userId), request.id, reason)
     return `已就拉黑 ${target} 请示主人（#${request.id}），主人同意前不会拉黑。`
   }
 
@@ -198,7 +199,7 @@ export class Approval {
    */
   async decide(session: Session) {
     if (!session.isDirect || session.userId === undefined) return
-    const setup = this.ctx.get('chatluna_setup')
+    const setup = this.ctx.get('chatluna:setup')
     if (!setup?.isOwner(session.platform, session.userId)) return
     const text = (session.elements ?? []).filter((element) => element.type === 'text').map((element) => element.attrs['content']).join('').trim()
     const match = DECISION.exec(text)
@@ -219,7 +220,7 @@ export class Approval {
     await this.ctx.database.remove('chatluna_blacklist_request', { id: request.id })
     this.requests.delete(request.id)
     if (match[1] === '拒绝') {
-      this.ctx.logger.info('owner rejected blacklist request #%d', request.id)
+      loggerOf(this.ctx).info('owner rejected blacklist request #%d', request.id)
       return `已驳回拉黑请示 #${request.id}，未拉黑 ${displayOf(request)}。`
     }
     const result = await this.blacklist.add({
@@ -237,7 +238,7 @@ export class Approval {
 
 /** 当前会话里该用户最近的消息；没有加载 chat_observer 或会话未知时为空。 */
 export function evidenceFrom(ctx: Context, conversationKey: string | undefined, userId: string, limit: number): Evidence[] {
-  const observer = ctx.get('chat_observer')
+  const observer = ctx.get('chatluna:chat_observer')
   if (!observer || conversationKey === undefined) return []
   return observer.recent(conversationKey)
     .filter((message) => !message.self && message.userId === userId)

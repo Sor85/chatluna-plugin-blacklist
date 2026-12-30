@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from 'cordis'
+import Fs from '@cordisjs/fs'
+import NodeFs from '@cordisjs/fs-node'
+import { installNamespace } from 'chatluna/namespace'
 import { h, type Session } from '@satorijs/core'
-import Database from '@cordisjs/plugin-database'
-import Sqlite from '@cordisjs/plugin-database-sqlite'
+import Database from '@cordisjs/database'
+import Sqlite from '@cordisjs/database-sqlite'
 import Permission from '@chatluna/permission'
 import Tool from '@chatluna/tool'
 import Koishi from 'koishi'
@@ -15,8 +18,10 @@ const location = { platform: 'onebot', selfId: '10001', isDirect: false, guild: 
 const actor = { ...location, user: '20002' }
 
 async function host(config: Partial<Config> = {}) {
-  const ctx = new Context()
+  const ctx = installNamespace(new Context())
   roots.push(ctx)
+  await ctx.plugin(Fs)
+  await ctx.plugin(NodeFs)
   await ctx.plugin(Database)
   await ctx.plugin(Sqlite, { path: ':memory:' })
   await ctx.plugin(Permission, {})
@@ -35,7 +40,8 @@ async function host(config: Partial<Config> = {}) {
     return [`p${privates.length}`]
   })
   // 已有用例测试直接拉黑，请示主人的用例显式开启。
-  const fork = await ctx.plugin(plugin, Config({ approval: false, ...config }))
+  const fork = ctx.plugin(plugin, Config({ approval: false, ...config }))
+  await fork
   await new Promise((resolve) => setTimeout(resolve, 0))
 
   const call = async (tool: string, args: Record<string, unknown>) => {
@@ -235,7 +241,7 @@ describe('请示主人', () => {
   async function approval() {
     const app = await host({ approval: true })
     app.bot.user = { id: '10001', name: '宁宁' }
-    app.ctx.provide('chatluna_setup', {
+    app.ctx.provide('chatluna:setup', {
       snapshot: () => ({ owners: [{ platform: 'onebot', user: owner }, { platform: 'web', user: 'admin' }] }),
       isOwner: (platform: string, user: string) => platform === 'onebot' && user === owner,
     })
@@ -245,7 +251,7 @@ describe('请示主人', () => {
       { ...observed('10001', '请文明发言', 3), self: true },
       observed('20002', '就骂你', 4),
     ])
-    app.ctx.provide('chat_observer', { recent })
+    app.ctx.provide('chatluna:chat_observer', { recent })
     /** 主人私聊一条消息，返回 before-receive 的结果和机器人的回执。 */
     const reply = async (text: string, quote?: string, userId = owner) => {
       const session = await app.message(userId, text, true)
@@ -311,9 +317,9 @@ describe('请示主人', () => {
 
   it('没有可私聊的主人或私聊失败时不拉黑', async () => {
     const app = await approval()
-    app.ctx.set('chatluna_setup', { snapshot: () => ({ owners: [{ platform: 'web', user: 'admin' }] }), isOwner: () => false })
+    app.ctx.set('chatluna:setup', { snapshot: () => ({ owners: [{ platform: 'web', user: 'admin' }] }), isOwner: () => false })
     expect(await app.call('blacklist_user', { reason: '刷屏' })).toContain('没有可私聊的主人')
-    app.ctx.set('chatluna_setup', { snapshot: () => ({ owners: [{ platform: 'onebot', user: owner }] }), isOwner: () => true })
+    app.ctx.set('chatluna:setup', { snapshot: () => ({ owners: [{ platform: 'onebot', user: owner }] }), isOwner: () => true })
     vi.mocked(app.bot.sendPrivateMessage).mockRejectedValue(new Error('offline'))
     expect(await app.call('blacklist_user', { reason: '刷屏' })).toContain('私聊主人失败')
     expect(await app.ctx.database.get('chatluna_blacklist_request', {})).toEqual([])

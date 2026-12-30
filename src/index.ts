@@ -13,7 +13,7 @@ export type { BlacklistEntry } from './blacklist'
 
 export const name = 'chatluna-blacklist'
 
-/** koishi 与 chatluna_webui 是可选服务：没有 Koishi 兼容层时只屏蔽对话，没有 WebUI 时设置页不显示黑名单。 */
+/** koishi 与 chatluna:webui 是可选服务：没有 Koishi 兼容层时只屏蔽对话，没有 WebUI 时设置页不显示黑名单。 */
 export const inject = ['model', 'database', 'tools', 'permissions']
 
 export function apply(ctx: Context, config: Config) {
@@ -37,5 +37,5 @@ export function apply(ctx: Context, config: Config) {
   ctx.on('chat/before-open', blocked)
   registerTools(ctx, blacklist, config, approval)
   ctx.inject(['koishi'], (ctx) => registerCommands(ctx, blacklist, config))
-  ctx.inject(['chatluna_webui'], (ctx) => registerWebUI(ctx, blacklist))
+  ctx.inject(['chatluna:webui'], (ctx) => registerWebUI(ctx, blacklist))
 }

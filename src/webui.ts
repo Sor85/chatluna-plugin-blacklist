@@ -14,7 +14,7 @@ declare module '@chatluna/ui-client/client' {
 
 /** 设置页的黑名单表格：列表随 `blacklist/change` 推送，解除拉黑直接改数据库，不经过插件配置。 */
 export function registerWebUI(ctx: Context, blacklist: Blacklist) {
-  const webui = ctx.chatluna_webui
+  const webui = ctx.chatluna.webui
   webui.addEntry({ baseUrl: import.meta.url, source: '../client/index.ts', bundle: '../dist/client.js' })
   webui.state('blacklist.list', { get: () => blacklist.list(), refreshOn: ['blacklist/change'] })
   webui.action('blacklist.remove', { input: Schema.object({ id: Schema.string().required() }) }, async ({ id }) => {
