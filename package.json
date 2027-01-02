@@ -35,6 +35,7 @@
     "dist",
     "client",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {

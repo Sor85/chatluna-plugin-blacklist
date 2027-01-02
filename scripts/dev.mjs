@@ -44,7 +44,7 @@ async function listFiles(directory, prefix = '') {
 }
 
 const files = []
-for (const entry of ['src', 'client', 'tests', 'scripts', 'package.json', 'tsconfig.json', 'tsconfig.check.json', 'tsconfig.client.json', 'vitest.config.ts', 'README.md', 'LICENSE', 'AGENTS.md', '.gitignore']) {
+for (const entry of ['src', 'client', 'tests', 'scripts', 'package.json', 'tsconfig.json', 'tsconfig.check.json', 'tsconfig.client.json', 'vitest.config.ts', 'README.md', 'CHANGELOG.md', 'LICENSE', 'AGENTS.md', '.gitignore']) {
     const path = join(source, entry)
     const stat = await lstat(path)
     if (stat.isSymbolicLink()) throw new Error(`源码不允许符号链接：${entry}`)
